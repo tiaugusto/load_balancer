@@ -18,7 +18,7 @@
             "_enable": "YES"
         },
         {
-            "id": 4,
+            "id": 2,
             "ip": "127.0.0.1",
             "port": 65111,
             "status_server": "UP",
