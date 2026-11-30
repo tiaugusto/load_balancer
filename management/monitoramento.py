@@ -78,16 +78,16 @@ class Monitor:
         self._stop = threading.Event()
         self.should_stop = should_stop or (lambda: False)
         self._process_lock = threading.Lock()
-        # Operações do menu e verificações não podem se intercalar.
+        # O menu não altera o cadastro enquanto o monitor verifica os servidores.
         self._control_lock = threading.RLock()
         self._processes = {}
-        self._attempts = {}
+        self._failed_restarts = {}
         self._failed_since = {}
         self._thread = None
         self._context = multiprocessing.get_context("spawn")
 
     def start(self):
-        """Iniciar os servidores habilitados e o laço de monitoramento."""
+        """Iniciar os servidores habilitados e começar as verificações."""
         if self._thread is not None:
             raise RuntimeError("O monitor já foi iniciado")
         for server in self.table.get_servers():
@@ -110,12 +110,6 @@ class Monitor:
         for server in self.table.get_servers():
             if self._stop.is_set() or self.should_stop():
                 break
-            if server._enable != "YES":
-                with self._process_lock:
-                    entry = self._processes.get(server.id)
-                if entry is not None and not entry[0].is_alive():
-                    self.table.update_status_server(server.id, "DOWN")
-                continue
             healthy = self._healthy(server)
             status = "UP" if healthy else "DOWN"
             self.table.update_status_server(server.id, status)
@@ -123,20 +117,28 @@ class Monitor:
                 monitor_logs.info("Servidor %s: %s", server.id, status)
             if healthy:
                 self._failed_since.pop(server.id, None)
+                self._failed_restarts.pop(server.id, None)
+                continue
+            # Desabilitar impede o reinício, mas mantém a verificação do estado.
+            if server._enable != "YES":
                 continue
             failed_since = self._failed_since.setdefault(server.id, time.monotonic())
+            failures = self._failed_restarts.get(server.id, 0)
             if (time.monotonic() - failed_since < self.restart_delay or
-                    self._attempts.get(server.id, 0) >= self.max_restarts):
+                    failures >= self.max_restarts):
                 continue
             self._stop_process(server.id)
-            self._attempts[server.id] = self._attempts.get(server.id, 0) + 1
             monitor_logs.warning("Reinício servidor=%s tentativa=%s/%s", server.id,
-                                 self._attempts[server.id], self.max_restarts)
+                                 failures + 1, self.max_restarts)
             self._launch(server)
-            self._failed_since[server.id] = time.monotonic()
             if self._healthy(server):
                 self.table.update_status_server(server.id, "UP")
+                monitor_logs.info("Servidor %s: UP", server.id)
                 self._failed_since.pop(server.id, None)
+                self._failed_restarts.pop(server.id, None)
+            else:
+                self._failed_since[server.id] = time.monotonic()
+                self._failed_restarts[server.id] = failures + 1
 
     def _healthy(self, server):
         with self._process_lock:
@@ -217,7 +219,7 @@ class Monitor:
                 else:
                     self.table.set_port(id, value)
                 self._stop_process(id)
-                self._attempts.pop(id, None)
+                self._failed_restarts.pop(id, None)
                 self._failed_since.pop(id, None)
                 result = "OK"
             else:
@@ -239,7 +241,7 @@ class Monitor:
                         if operation == "enable":
                             self.table._enable_server(previous)
                             if previous._enable != "YES":
-                                self._attempts.pop(id, None)
+                                self._failed_restarts.pop(id, None)
                                 self._failed_since.pop(id, None)
                         else:
                             self.table._unable_server(previous)
@@ -247,11 +249,11 @@ class Monitor:
                     for id in ids:
                         self._start_manually(id)
                 else:
-                    # Bloquear novas reservas antes de aguardar o término dos processos.
+                    # Tirar os servidores da seleção do LB antes de encerrar os processos.
                     self.table.prepare_stop(ids)
                     for id in ids:
                         self._stop_process(id)
-                        self._attempts.pop(id, None)
+                        self._failed_restarts.pop(id, None)
                         self._failed_since.pop(id, None)
                         if operation == "delete":
                             self.table.destroy_server(id)
@@ -264,7 +266,7 @@ class Monitor:
             return result
 
     def _reload_config(self):
-        """Conciliar o JSON com a tabela e os processos sem interromper clientes mantidos."""
+        """Recarregar o cadastro preservando as conexões em andamento."""
         if self.table.filename is None:
             raise ValueError("A tabela não possui arquivo de configuração")
         servers = ServerTable(self.table.filename).get_servers()
@@ -274,7 +276,7 @@ class Monitor:
         changed = self.table.apply_config(servers)
         for id in changed:
             self._stop_process(id)
-            self._attempts.pop(id, None)
+            self._failed_restarts.pop(id, None)
             self._failed_since.pop(id, None)
         for server in servers:
             old = previous.get(server.id)
@@ -282,7 +284,7 @@ class Monitor:
                 if server._enable == "YES":
                     self._launch(server)
             elif server._enable == "YES" and old._enable != "YES":
-                self._attempts.pop(server.id, None)
+                self._failed_restarts.pop(server.id, None)
                 self._failed_since.pop(server.id, None)
         self._check_once()
 
@@ -291,13 +293,13 @@ class Monitor:
         if not ipaddress.IPv4Address(server.ip).is_loopback:
             raise ValueError("O servidor deve usar um endereço loopback local")
         if self._healthy(server):
-            self._attempts.pop(id, None)
+            self._failed_restarts.pop(id, None)
             self._failed_since.pop(id, None)
             self.table.update_status_server(id, "UP")
             return
         self.table.prepare_start(id)
         self._stop_process(id)
-        self._attempts.pop(id, None)
+        self._failed_restarts.pop(id, None)
         self._failed_since.pop(id, None)
         self._launch(server)
         healthy = self._healthy(server)
