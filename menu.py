@@ -24,13 +24,14 @@ def read_line(prompt, should_stop):
 
 
 def header_padrao():
-    print("\n--- Load Balanced Menu ---\n"
+    print("\n--- Load Balancer ---\n"
           "1 - Ver lista de servidores\n"
           "2 - Habilitar/Desabilitar servidores\n"
-          "3 - Ativar/Desativar servidores\n"
-          "4 - Adicionar/Deletar servidores\n"
+          "3 - Iniciar/Parar servidores\n"
+          "4 - Adicionar/Remover servidores\n"
           "5 - Informações da equipe\n"
-          "13 - Configurações\n15 - Sair", flush=True)
+          "6 - Configurações\n"
+          "7 - Sair", flush=True)
 
 
 def respostas(resposta, table, monitor, ask):
@@ -40,66 +41,59 @@ def respostas(resposta, table, monitor, ask):
             return True
         case "5":
             print("Tiago Augusto Fiatte Prestes - GRR20232334\n"
-                  "Gabriel Oliveira de Matos - GRR20240011\n"
-                  "Identificação restante da equipe: revisar no relatório.")
+                  "Gabriel Oliveira de Matos - GRR20240011")
             return True
-        case "15":
+        case "7":
             return False
         case "2":
-            print("6 - Habilitar servidor\n7 - Desabilitar servidor\n"
-                  "8 - Habilitar todos\n9 - Desabilitar todos")
+            opcoes = [
+                ("Habilitar servidor", "enable"),
+                ("Desabilitar servidor", "disable"),
+                ("Habilitar todos", "enable_all"),
+                ("Desabilitar todos", "disable_all"),
+            ]
         case "3":
-            print("6 - Ativar servidor\n7 - Desativar servidor\n"
-                  "8 - Ativar todos\n9 - Desativar todos")
+            opcoes = [
+                ("Iniciar servidor", "start"),
+                ("Parar servidor", "stop"),
+                ("Iniciar todos", "start_all"),
+                ("Parar todos", "stop_all"),
+            ]
         case "4":
-            print("6 - Adicionar servidor\n7 - Deletar servidor\n8 - Deletar todos")
-        case "13":
-            print("6 - Mudar porta\n7 - Mudar IP\n8 - Recarregar tabela do JSON")
+            opcoes = [
+                ("Adicionar servidor", "create"),
+                ("Remover servidor", "delete"),
+                ("Remover todos", "delete_all"),
+            ]
+        case "6":
+            opcoes = [
+                ("Mudar porta", "set_port"),
+                ("Mudar IP", "set_ip"),
+                ("Recarregar tabela do JSON", "reload"),
+            ]
         case _:
             print("Opção inválida")
             return True
-    if resposta != "13":
-        print("13 - Configurações")
-    print("14 - Voltar\n15 - Sair", flush=True)
-    selected = ask("Resposta: ")
-    if selected == "15":
+
+    if resposta != "6":
+        opcoes.append(("Configurações", "settings"))
+    opcoes.extend([("Voltar", "back"), ("Sair", "exit")])
+    acoes = {}
+    for numero, (rotulo, acao) in enumerate(opcoes, start=1):
+        print(f"{numero} - {rotulo}")
+        acoes[str(numero)] = acao
+
+    action = acoes.get(ask("Resposta: "))
+    if action == "exit":
         return False
-    if selected == "14":
+    if action == "back":
         return True
-    if selected == "13" and resposta != "13":
-        return respostas("13", table, monitor, ask)
-    match (resposta, selected):
-        case ("2", "6"):
-            action = "enable"
-        case ("2", "7"):
-            action = "disable"
-        case ("2", "8"):
-            action = "enable_all"
-        case ("2", "9"):
-            action = "disable_all"
-        case ("3", "6"):
-            action = "start"
-        case ("3", "7"):
-            action = "stop"
-        case ("3", "8"):
-            action = "start_all"
-        case ("3", "9"):
-            action = "stop_all"
-        case ("4", "6"):
-            action = "create"
-        case ("4", "7"):
-            action = "delete"
-        case ("4", "8"):
-            action = "delete_all"
-        case ("13", "6"):
-            action = "set_port"
-        case ("13", "7"):
-            action = "set_ip"
-        case ("13", "8"):
-            action = "reload"
-        case _:
-            print("Opção inválida")
-            return True
+    if action == "settings":
+        return respostas("6", table, monitor, ask)
+    if action is None:
+        print("Opção inválida")
+        return True
+
     try:
         arguments = []
         if action == "create":

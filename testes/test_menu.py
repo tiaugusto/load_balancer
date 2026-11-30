@@ -51,7 +51,7 @@ class MenuTests(unittest.TestCase):
                 record["_enable"] = "NO"
                 path.write_text(json.dumps({"servers": [record, extra]}), encoding="utf-8")
                 with redirect_stdout(StringIO()) as output:
-                    respostas("13", table, monitor, lambda _: "8")
+                    respostas("6", table, monitor, lambda _: "3")
                 self.assertIn("Cadastro recarregado", output.getvalue())
                 self.assertEqual(monitor.get_processes()[0], pid)
                 self.assertEqual(table.snapshot()["num_total_connections"], 1)
@@ -92,11 +92,11 @@ class MenuTests(unittest.TestCase):
                 respostas(option, table, monitor, lambda _: next(entries))
             self.assertNotIn("Operação recusada", output.getvalue())
 
-        choose("4", "6", ip, str(port))
+        choose("4", "1", ip, str(port))
         self.assertEqual(table.get_server(1)._enable, "NO")
-        choose("3", "6", "1")
-        choose("2", "6", "1")
-        choose("2", "7", "0")
+        choose("3", "1", "1")
+        choose("2", "1", "1")
+        choose("2", "2", "0")
         wait_until(lambda: table.get_server(1).status_server == "UP")
         with socket.create_connection(lb.address, timeout=5) as client:
             with client.makefile("rb") as response:
@@ -105,8 +105,8 @@ class MenuTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     monitor.execute("stop", 1)
         wait_until(lambda: table.snapshot()["num_total_connections"] == 0)
-        choose("3", "7", "1")
-        choose("4", "7", "1")
+        choose("3", "2", "1")
+        choose("4", "2", "1")
         self.assertEqual([s["id"] for s in json.loads(path.read_text())["servers"]], [0])
         self.assertEqual(set(monitor.get_processes()), {0})
 
@@ -135,9 +135,12 @@ class MenuTests(unittest.TestCase):
                     with client.makefile("rb") as response:
                         client.sendall(b"ativo\n")
                         self.assertEqual(response.readline(), b"OK server=0\n")
-                        _, stderr = system.communicate("15\n", timeout=8)
+                        stdout, stderr = system.communicate("7\n", timeout=8)
                         self.assertEqual(response.read(), b"")
                 self.assertEqual(system.returncode, 0, stderr)
+                self.assertIn("--- Load Balancer ---", stdout)
+                self.assertEqual(re.findall(r"^(\d+) - ", stdout, re.MULTILINE),
+                                 ["1", "2", "3", "4", "5", "6", "7"])
                 pids = re.findall(r"PID=(\d+)", stderr)
                 self.assertTrue(pids)
                 for pid in pids:

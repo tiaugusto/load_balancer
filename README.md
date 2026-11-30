@@ -19,10 +19,11 @@ entre clientes, acrescente `--duration-step 1`.
 
 O cadastro fica em `servers/tabela_servidores.json`; use `--servers-file ARQUIVO`
 para indicar outra cópia. `_enable` usa `YES/NO`, e a disponibilidade usa `UP/DOWN`.
-Um servidor novo começa desabilitado: ative e habilite pelo menu.
+Um servidor novo começa desabilitado: inicie e habilite pelo menu.
 
 Alterações pelo menu são aplicadas diretamente. Depois de editar o JSON por fora,
-use **13 — Configurações → 8 — Recarregar tabela do JSON**.
+use **6 — Configurações → 3 — Recarregar tabela do JSON**. Para encerrar
+o sistema, selecione **7 — Sair** no menu principal.
 
 Para verificar a execução:
 
