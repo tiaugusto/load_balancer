@@ -7,7 +7,7 @@ Python 3.10 ou superior, usando a biblioteca padrão.
 Se recebeu o pacote, extraia com `tar -xzf load_balancer.tgz` e entre na
 pasta `load_balancer`.
 
-No primeiro terminal, abra o menu com o cadastro padrão.
+No primeiro terminal, abra o menu.
 
 ```sh
 python3 menu.py --policy round-robin
@@ -16,52 +16,36 @@ python3 menu.py --policy round-robin
 Para usar Least Connections no menu, troque `round-robin` por
 `least-connections`.
 
-Use outro terminal, na mesma máquina e na mesma pasta, para rodar seis
-clientes por 15 segundos.
+No segundo terminal, na mesma máquina e na mesma pasta, rode os clientes.
 
 ```sh
 python3 clients.py -M 6 -K 15
 ```
 
-A opção `1` do menu lista os servidores `0`, `1` e `2`. Durante a carga,
-o Round-Robin distribui dois clientes por servidor. Ao final, confira
-`"successful": 6`, `"failed": 0` e zero conexões na tabela. Saia com `7`.
+`-M` é a quantidade de clientes e `-K` é a duração em segundos.
+A opção `1` do menu mostra os servidores e os contadores de conexões.
+A opção `7` encerra o sistema.
 
-## Demonstração e testes
+Os servidores são cadastrados em `servers/tabela_servidores.json`. Para
+recarregar o arquivo pelo menu, escolha `6` e depois `3`.
 
-Encerre o menu antes de rodar as demonstrações e a suíte de testes.
+## Demonstrar
+
+Encerre o menu e rode uma demonstração para cada política.
 
 ```sh
 python3 demo.py --policy round-robin
 python3 demo.py --policy least-connections
+```
+
+O `demo.py` sobe o sistema, verifica a distribuição e a recuperação após
+falhas e encerra os processos. Cada execução testa cinco cenários e mostra
+`"success": true` quando todos passam.
+
+## Rodar os testes
+
+```sh
 python3 -m unittest discover -s testes -q
 ```
 
-O `demo.py` sobe e encerra o sistema sozinho. Ele testa a distribuição, a
-carga com durações diferentes, a queda de um servidor e a de todos. No
-exemplo do relatório, três clientes ocupam os três servidores e o terceiro
-cliente fecha a conexão. O próximo vai para o servidor `0` no Round-Robin
-e para o `2` no Least Connections. Confira `"success": true` nas duas
-demonstrações e os 19 testes passando. A suíte cobre também a recarga do
-cadastro e o limite de reinícios.
-
-## Ver uma recuperação pelo menu
-
-Com o menu rodando, copie o PID atual de um servidor criado pelo monitor.
-Em outro terminal, rode `kill -TERM PID_DO_SERVIDOR`, trocando
-`PID_DO_SERVIDOR` pelo número mostrado. O monitor registra `DOWN`, espera
-pelo menos 15 segundos e volta a marcar `UP` após reiniciar o servidor.
-
-## Testar mudanças no cadastro
-
-Para adicionar ou editar servidores durante o teste, encerre o menu e abra
-uma cópia do JSON.
-
-```sh
-cp servers/tabela_servidores.json servidores-teste.json
-python3 menu.py --policy round-robin --servers-file servidores-teste.json
-```
-
-Cada item da lista `servers` no JSON cadastra um servidor. O menu salva as
-mudanças nessa cópia. Se editar o JSON fora do menu, use `6` (Configurações)
-e depois `3` (Recarregar tabela do JSON).
+A suíte executa 19 testes. O resultado esperado é `OK`.
